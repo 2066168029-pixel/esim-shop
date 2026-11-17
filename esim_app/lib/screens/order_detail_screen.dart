@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../api.dart';
 import '../alipay_app.dart';
 import '../alipay_h5.dart';
+import '../antom_pay_sheet.dart';
 import '../currency.dart';
 import '../service.dart' show ApiService;
 import '../store.dart';
@@ -144,45 +145,30 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
 
   /// Alipay Global (Antom) cashier.
   ///
-  /// The backend creates a payment session and hands back `normal_url`, the
-  /// hosted cashier (Alipay+ wallets, cards, local methods). We load it in the
-  /// same WebView used for the domestic cashier and poll our own order status,
+  /// The backend creates a payment session and returns both a QR payload
+  /// (`order_code_form.codes[TEXT]`) and the hosted cashier URL. The sheet
+  /// offers the QR first — a scan from the wallet is one tap for the buyer and
+  /// needs nothing from the WebView — with the H5 cashier as the fallback when
+  /// the wallet/currency pair does not produce a QR.
+  ///
+  /// Settlement is decided by polling our own order status, never by the page,
   /// so no native SDK and no URL-scheme callback is needed on iOS.
   Future<void> _payWithAntom(Order o) async {
     final api = context.read<AppState>().api;
-    Map<String, dynamic> res;
-    try {
-      res = await api.antomCreate(
+
+    final outcome = await showAntomPaySheet(
+      context,
+      create: () async => AntomSession.fromCreate(await api.antomCreate(
         o.orderNo,
         terminalType: 'WAP',
         osType: Platform.isIOS ? 'IOS' : 'ANDROID',
-      );
-    } catch (e) {
-      _snack('$e', error: true);
-      return;
-    }
-    final url = (res['normal_url'] as String?)?.isNotEmpty == true
-        ? res['normal_url'] as String
-        : (res['applink_url'] as String? ?? '');
-    if (url.isEmpty) {
-      _snack('国际支付宝下单失败，请稍后在订单页重试', error: true);
-      return;
-    }
-    if (!mounted) return;
-
-    final result = await Navigator.push<AlipayH5Result>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => AlipayH5PayPage(
-          title: '国际支付宝付款',
-          hostedUrl: url,
-          checkStatus: () async => (await api.antomStatus(o.orderNo)),
-        ),
-      ),
+      )),
+      checkStatus: () => api.antomStatus(o.orderNo),
     );
+
     await _load();
     if (!mounted) return;
-    if (result == AlipayH5Result.paid) {
+    if (outcome == AntomPayOutcome.paid) {
       _snack('支付成功，eSIM 已发放');
     } else {
       _snack('支付未完成，订单已保留，可稍后继续支付');

@@ -68,11 +68,11 @@ class _PlansScreenState extends State<PlansScreen> {
     return Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(
-        title: Text(widget.title ?? (_country.isEmpty ? app.t.choosePlan : countryOf(_country).nameZh)),
+        title: Text(widget.title ?? (_country.isEmpty ? app.t.choosePlan : countryOf(_country).localizedName(app.t))),
         automaticallyImplyLeading: widget.title != null || _country.isNotEmpty,
       ),
       body: _err != null
-          ? errorBox(_err!)
+          ? ErrorBox(_err!)
           : _plans == null
               ? loadingBox()
               : Column(

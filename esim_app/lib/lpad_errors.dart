@@ -21,6 +21,8 @@
 // Codes are kept identical to the vendor's so a support engineer can match our
 // output against the SDK demo line for line.
 
+import 'i18n.dart';
+
 /// What kind of operation produced the failure. Mirrors `OperationCode`.
 enum OperationCode {
   system(1),
@@ -167,7 +169,13 @@ class DetailedErrorMessages {
   final String? carrierName;
   final String? csTel;
 
-  const DetailedErrorMessages({this.carrierName, this.csTel});
+  /// Language pack for every user-visible message.
+  ///
+  /// Required (never a silent Chinese default) so a caller cannot forget it and
+  /// ship Chinese errors to a Japanese or Thai user. Callers pass `app.t`.
+  final L t;
+
+  const DetailedErrorMessages(this.t, {this.carrierName, this.csTel});
 
   /// @param detailedCode the value returned by onDownloadSubscription /
   ///        onGetDownloadableSubscriptionMetadata.
@@ -190,9 +198,9 @@ class DetailedErrorMessages {
   // --------------------------------------------------------------- branches
 
   ErrorMessages _noConnection(DetailedCode d) => ErrorMessages(
-        title: '未连接网络',
-        bodyText: '下载 eSIM 需要 Wi-Fi 或移动网络连接。',
-        errorDetails: '连接网络后请重试。',
+        title: t.leNoConnection,
+        bodyText: t.leNeedNetwork,
+        errorDetails: t.leRetryAfterNetwork,
         technical: d.toString(),
       );
 
@@ -206,8 +214,8 @@ class DetailedErrorMessages {
       return ErrorMessages(
         title: _carrierTitle,
         bodyText: carrierName == null || carrierName!.isEmpty
-            ? '设备已被运营商锁定。'
-            : '你的设备被 $carrierName 锁定。',
+            ? t.leDeviceLocked
+            : t.leDeviceLockedCarrier(carrierName!),
         errorDetails: _unlockDetails,
         technical: d.toString(),
       );
@@ -218,8 +226,8 @@ class DetailedErrorMessages {
         err == EuiccErrorCode.euiccInsufficientMemory) {
       return ErrorMessages(
         title: _carrierTitle,
-        bodyText: '卡上空间不足，无法下载这个 eSIM。',
-        errorDetails: '请先在卡上删除一个不用的套餐，然后重试。',
+        bodyText: t.leCardFull,
+        errorDetails: t.leDeleteOneFirst,
         technical: d.toString(),
       );
     }
@@ -241,7 +249,7 @@ class DetailedErrorMessages {
       return ErrorMessages(
         title: _carrierTitle,
         bodyText: _issueBody,
-        errorDetails: '你可以把这些信息提供给运营商：\n'
+        errorDetails: '${t.leProvideInfo}\n'
             'operateCode: $operateCode\n'
             'euiccResult: $euiccResult',
         technical: d.toString(),
@@ -250,7 +258,7 @@ class DetailedErrorMessages {
 
     if (op == OperationCode.notification) {
       return ErrorMessages(
-        title: '扫描失败',
+        title: t.leScanFailed,
         bodyText: _issueBody,
         technical: d.toString(),
       );
@@ -277,18 +285,18 @@ class DetailedErrorMessages {
     if (op == OperationCode.metadata &&
         err == EuiccErrorCode.invalidActivationCode) {
       return ErrorMessages(
-        title: '二维码无效',
-        bodyText: '请确认扫描的是正确的 eSIM 二维码。可以返回重新扫描。',
-        errorDetails: '如需帮助，请联系你的运营商。',
+        title: t.leQrInvalid,
+        bodyText: t.leQrInvalidBody,
+        errorDetails: t.leContactCarrierHelp,
         technical: d.toString(),
       );
     }
 
     if (op == OperationCode.metadata && err == EuiccErrorCode.invalidPort) {
       return ErrorMessages(
-        title: '需要连接 Wi-Fi',
-        bodyText: '下载 eSIM 需要一个可用的网络连接。',
-        errorDetails: '连接网络后请重试。',
+        title: t.leWifiNeeded,
+        bodyText: t.leWifiNeededBody,
+        errorDetails: t.leRetryAfterNetwork,
         technical: d.toString(),
       );
     }
@@ -303,8 +311,8 @@ class DetailedErrorMessages {
     if (s == '8.1' && r == '4.8') {
       return ErrorMessages(
         title: _carrierTitle,
-        bodyText: '卡上空间不足，无法下载这个 eSIM。',
-        errorDetails: '请先在卡上删除一个不用的套餐，然后重试。',
+        bodyText: t.leCardFull,
+        errorDetails: t.leDeleteOneFirst,
         technical: d.toString(),
       );
     }
@@ -323,10 +331,10 @@ class DetailedErrorMessages {
     // This profile is already on the card.
     if (s == '8.2' && r == '1.2') {
       return ErrorMessages(
-        title: '套餐已下载',
+        title: t.leAlreadyDownloaded,
         bodyText: carrierName == null || carrierName!.isEmpty
-            ? '请确认该 eSIM 套餐此前没有被下载过。'
-            : '请确认 $carrierName 的这个套餐此前没有被下载过。',
+            ? t.leAlreadyDownloadedBody
+            : t.leAlreadyDownloadedCarrier(carrierName!),
         errorDetails: _provideInfoSmdx(s!, r!),
         technical: d.toString(),
       );
@@ -335,13 +343,13 @@ class DetailedErrorMessages {
   }
 
   ErrorMessages _fallback(DetailedCode d) => ErrorMessages(
-        title: '激活失败',
-        bodyText: '激活时出现问题。',
+        title: t.leActivationFailed,
+        bodyText: t.leActivationProblem,
         errorDetails: d.operation == OperationCode.smdxSubjectReason
-            ? '你可以把这些信息提供给运营商：\n'
+            ? '${t.leProvideInfo}\n'
                 'Subject Code: ${d.subjectCode}\n'
                 'Reason Code: ${d.reasonCode}'
-            : '你可以把这些信息提供给运营商：\n'
+            : '${t.leProvideInfo}\n'
                 'Operation Code: ${d.operation?.value}\n'
                 'Error Code: ${d.errorCode}',
         technical: d.toString(),
@@ -350,33 +358,33 @@ class DetailedErrorMessages {
   // ---------------------------------------------------------------- helpers
 
   String get _carrierTitle => carrierName == null || carrierName!.isEmpty
-      ? '无法激活服务'
-      : '无法激活 $carrierName';
+      ? t.leCannotActivate
+      : t.leCannotActivateCarrier(carrierName!);
 
   String get _issueBody {
     if (carrierName == null || carrierName!.isEmpty) {
-      return '这个 eSIM 套餐有问题。请向运营商提供下方信息以解决。';
+      return t.leIssueBody;
     }
-    return '这个 eSIM 套餐有问题。请联系 $carrierName 并提供下方信息以解决。';
+    return t.leIssueBodyCarrier(carrierName!);
   }
 
   String get _unlockDetails {
     if (carrierName == null || carrierName!.isEmpty) {
-      return '请联系你的运营商，确认设备是否可以解锁。';
+      return t.leUnlockAsk;
     }
     if (csTel == null || csTel!.isEmpty) {
-      return '请联系 $carrierName，确认设备是否可以解锁。';
+      return t.leUnlockAskCarrier(carrierName!);
     }
-    return '请联系 $carrierName（$csTel），确认设备是否可以解锁。';
+    return t.leUnlockAskCarrierTel(carrierName!, csTel!);
   }
 
   String _provideInfo(int operationCode, int errorCode) =>
-      '你可以把这些信息提供给运营商：\n'
+      '${t.leProvideInfo}\n'
       'Operation Code: $operationCode\n'
       'Error Code: $errorCode';
 
   String _provideInfoSmdx(String subject, String reason) =>
-      '你可以把这些信息提供给运营商：\n'
+      '${t.leProvideInfo}\n'
       'Subject Code: $subject\n'
       'Reason Code: $reason';
 }

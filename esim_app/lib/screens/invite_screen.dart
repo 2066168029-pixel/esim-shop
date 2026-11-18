@@ -122,7 +122,7 @@ class _InviteScreenState extends State<InviteScreen> {
       backgroundColor: AppColors.bg,
       appBar: AppBar(title: Text(t.inviteFriends)),
       body: _err != null
-          ? errorBox(_err!)
+          ? ErrorBox(_err!)
           : _data == null
               ? loadingBox()
               : ListView(

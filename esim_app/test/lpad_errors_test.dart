@@ -1,3 +1,4 @@
+import 'package:esim_app/i18n.dart';
 import 'package:esim_app/lpad_errors.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -49,60 +50,62 @@ void main() {
   });
 
   group('DetailedErrorMessages', () {
+    // English pack: assertions read the copy a non-Chinese user actually sees.
+    const t = L(AppLang.en);
     ErrorMessages forCode(int c, {String? carrier, String? tel}) =>
-        DetailedErrorMessages(carrierName: carrier, csTel: tel).forCode(c);
+        DetailedErrorMessages(t, carrierName: carrier, csTel: tel).forCode(c);
 
     test('insufficient memory on the card', () {
       final m = forCode((7 << 24) | 10004, carrier: 'Orange');
-      expect(m.title, '无法激活 Orange');
-      expect(m.bodyText, contains('空间不足'));
-      expect(m.errorDetails, contains('删除'));
+      expect(m.title, 'Cannot activate Orange');
+      expect(m.bodyText, contains('not enough space'));
+      expect(m.errorDetails, contains('Delete'));
     });
 
     test('already-downloaded profile via SMDX 8.2 / 1.2', () {
       // subject 8.2.0 -> "8.2"; reason 1.2.0 -> "1.2"
       final packed = (10 << 24) | 0x082012;
       final m = forCode(packed, carrier: 'Orange');
-      expect(m.title, '套餐已下载');
+      expect(m.title, 'Plan already downloaded');
       expect(m.bodyText, contains('Orange'));
     });
 
     test('invalid activation code points at the QR, not the network', () {
       final m = forCode((6 << 24) | 10001);
-      expect(m.title, '二维码无效');
-      expect(m.bodyText, contains('二维码'));
+      expect(m.title, 'Invalid QR code');
+      expect(m.bodyText, contains('QR code'));
     });
 
     test('carrier locked explains how to unlock', () {
       final m = forCode((5 << 24) | 10000, carrier: 'Vodafone', tel: '123');
-      expect(m.title, '无法激活 Vodafone');
+      expect(m.title, 'Cannot activate Vodafone');
       expect(m.errorDetails, contains('Vodafone'));
       expect(m.errorDetails, contains('123'));
     });
 
     test('HTTP 100-999 becomes a network message', () {
       final m = forCode((11 << 24) | 404);
-      expect(m.title, '未连接网络');
+      expect(m.title, 'No network connection');
     });
 
     test('HTTP with a real error code is NOT treated as a network error', () {
       // error 10015 is outside 100..999, so it must reach the general branch.
       final m = forCode((11 << 24) | 10015);
-      expect(m.title, isNot('未连接网络'));
+      expect(m.title, isNot('No network connection'));
     });
 
     test('unknown combination still names both codes for support', () {
       final m = forCode((1 << 24) | 99999);
-      expect(m.title, '激活失败');
+      expect(m.title, 'Activation failed');
       expect(m.errorDetails, contains('Operation Code: 1'));
       expect(m.errorDetails, contains('Error Code: 99999'));
     });
 
     test('missing carrier name still produces usable text', () {
       final m = forCode((5 << 24) | 10000);
-      expect(m.title, '无法激活服务');
+      expect(m.title, 'Cannot activate the service');
       expect(m.bodyText, isNotEmpty);
-      expect(m.errorDetails, contains('运营商'));
+      expect(m.errorDetails, contains('carrier'));
     });
   });
 }

@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../countries.dart';
-import '../i18n.dart';
 import '../store.dart';
 import '../theme.dart';
 import '../widgets.dart';
@@ -40,6 +39,7 @@ class CartScreen extends StatelessWidget {
   Widget _line(BuildContext context, CartLine line, AppState app) {
     final p = line.plan;
     final c = countryOf(p.countryCode);
+    final t = app.t;
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -89,7 +89,11 @@ class CartScreen extends StatelessWidget {
                 ),
                 const SizedBox(height: 5),
                 Text(
-                  '${c.nameZh} · ${p.dataGb > 0 ? '${p.dataGb}GB' : 'Voice'} · ${p.validityDays}天',
+                  [
+                    c.localizedName(t),
+                    p.dataGb > 0 ? '${p.dataGb}GB' : t.ctVoice,
+                    '${p.validityDays}${t.days}',
+                  ].join(' · '),
                   style: const TextStyle(fontSize: 11.5, color: AppColors.muted),
                 ),
                 const SizedBox(height: 9),
@@ -152,6 +156,7 @@ class CartScreen extends StatelessWidget {
       );
 
   Widget _bar(BuildContext context, AppState app) {
+    final t = app.t;
     return Container(
       padding: EdgeInsets.fromLTRB(18, 14, 18, 14 + MediaQuery.of(context).padding.bottom),
       decoration: BoxDecoration(
@@ -170,7 +175,7 @@ class CartScreen extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text('合计 · ${app.cartCount} 件',
+              Text(t.ctTotal(app.cartCount),
                   style: const TextStyle(fontSize: 11, color: AppColors.muted)),
               const SizedBox(height: 3),
               Text(app.price(app.cartTotal),
@@ -196,7 +201,7 @@ class CartScreen extends StatelessWidget {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Text('去结算', style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700)),
+                  Text(t.checkout, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700)),
                   const SizedBox(width: 3),
                   const Icon(Icons.arrow_forward_rounded, size: 17),
                 ],

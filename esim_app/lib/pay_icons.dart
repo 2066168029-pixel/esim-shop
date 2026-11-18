@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:provider/provider.dart';
 
 import 'api.dart' show ApiConfig;
+import 'store.dart';
 /// 支付方式品牌图标。
 ///
 /// 图标从后端 `/media/pay/*.svg` 加载，由后台统一维护，
@@ -49,21 +51,6 @@ class PayIcons {
     }
   }
 
-  static String label(String provider) {
-    switch (provider.toLowerCase()) {
-      case 'alipay':
-        return '支付宝';
-      case 'wechat':
-      case 'wechatpay':
-        return '微信支付';
-      case 'stripe':
-        return 'Stripe';
-      case 'paypal':
-        return 'PayPal';
-      default:
-        return provider;
-    }
-  }
 }
 
 
@@ -78,7 +65,7 @@ class PayIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final url = PayIcons.iconUrl(provider, wide: wide);
-    final fallback = _fallback();
+    final fallback = _fallback(context);
 
     if (url.isEmpty) return fallback;
 
@@ -94,9 +81,9 @@ class PayIcon extends StatelessWidget {
     );
   }
 
-  Widget _fallback() {
+  Widget _fallback(BuildContext context) {
     final c = PayIcons.color(provider);
-    final text = PayIcons.label(provider);
+    final text = _localizedName(context);
     return Container(
       height: size,
       padding: EdgeInsets.symmetric(horizontal: size * 0.28),
@@ -116,6 +103,23 @@ class PayIcon extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// Localized display name for the provider, falling back to the raw id.
+  ///
+  /// Reads `AppState?` so the icon still renders outside the app provider
+  /// (tests, previews); English is the neutral fallback.
+  String _localizedName(BuildContext context) {
+    final t = context.read<AppState?>()?.t;
+    switch (provider.toLowerCase()) {
+      case 'alipay':
+        return t?.payAlipayName ?? 'Alipay';
+      case 'wechat':
+      case 'wechatpay':
+        return t?.payWechatName ?? 'WeChat Pay';
+      default:
+        return provider;
+    }
   }
 }
 

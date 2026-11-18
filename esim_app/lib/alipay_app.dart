@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 
+import 'i18n.dart';
+
 /// 支付宝 App 支付结果。
 ///
 /// 注意：这里的 `success` 只表示**支付宝端流程走完了**，不代表钱到账。
@@ -33,22 +35,26 @@ class AlipayAppResult {
     );
   }
 
-  String get friendlyMessage {
+  /// Localized, user-facing summary of the SDK result.
+  ///
+  /// The SDK's own `memo` is whatever Alipay wrote, usually Chinese, so it is
+  /// only used when we have no better classification to show.
+  String friendlyMessage(L t) {
     switch (resultStatus) {
       case '9000':
-        return '支付完成，正在确认到账…';
+        return t.alipayOk;
       case '6001':
-        return '已取消支付，订单仍保留';
+        return t.alipayCancelled;
       case '8000':
-        return '支付处理中，请稍候在订单页查看结果';
+        return t.alipayPending;
       case '6002':
-        return '网络异常，请检查网络后重试';
+        return t.alipayNetwork;
       case '4000':
-        return '支付失败（订单已失效或已被支付）';
+        return t.alipayOrderInvalid;
       case '5000':
-        return '支付失败，请重试';
+        return t.alipayFailedRetry;
       default:
-        return memo.isNotEmpty ? memo : '支付未完成';
+        return memo.isNotEmpty ? memo : t.alipayIncomplete;
     }
   }
 }
@@ -71,11 +77,14 @@ class AlipayAppPay {
   ///
   /// [orderInfo] 必须是服务端 `/api/payments/alipay/app-create` 返回的
   /// 已签名字符串，客户端绝不能自己拼或签名。
-  static Future<AlipayAppResult> pay(String orderInfo) async {
+  ///
+  /// [t] is the caller's language pack: failure memos are shown to the user,
+  /// so every one of them is localized instead of hardcoding Chinese.
+  static Future<AlipayAppResult> pay(String orderInfo, L t) async {
     if (orderInfo.isEmpty) {
-      return const AlipayAppResult(
+      return AlipayAppResult(
         resultStatus: 'error',
-        memo: '订单信息为空',
+        memo: t.alipayNoOrder,
         raw: '',
       );
     }
@@ -85,9 +94,9 @@ class AlipayAppPay {
         {'orderInfo': orderInfo},
       );
       if (res == null) {
-        return const AlipayAppResult(
+        return AlipayAppResult(
           resultStatus: 'error',
-          memo: '支付没有返回结果',
+          memo: t.alipayNoResult,
           raw: '',
         );
       }
@@ -95,14 +104,14 @@ class AlipayAppPay {
     } on PlatformException catch (e) {
       return AlipayAppResult(
         resultStatus: 'error',
-        memo: e.message ?? '支付调用失败',
+        memo: e.message ?? t.alipayCallFailed,
         raw: '',
       );
     } on MissingPluginException {
       // 原生通道没接上（比如旧包）：明确告知，不要静默失败。
-      return const AlipayAppResult(
+      return AlipayAppResult(
         resultStatus: 'error',
-        memo: '当前版本不支持 App 支付，请更新到最新版',
+        memo: t.alipayUnsupported,
         raw: '',
       );
     }

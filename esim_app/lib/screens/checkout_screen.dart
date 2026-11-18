@@ -35,8 +35,9 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
   bool _loadingPayments = true;
 
   /// Fallback used only when the backend has no enabled channels configured.
+  /// The label is a key into the language pack, resolved at build time.
   static const _fallback = [
-    ("mock", "测试支付（Mock）", "mock"),
+    ("mock", "mock", "mock"),
   ];
 
   @override
@@ -120,12 +121,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
   Future<void> _submit() async {
     final app = context.read<AppState>();
+    final t = app.t;
     if (_email.text.trim().isEmpty) {
-      _snack('请填写邮箱', error: true);
+      _snack(t.coNeedEmail, error: true);
       return;
     }
     if (_needsShipping && _address.text.trim().isEmpty) {
-      _snack('实体卡需要填写收货地址', error: true);
+      _snack(t.coNeedAddress, error: true);
       return;
     }
     setState(() => _busy = true);
@@ -168,7 +170,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     final app = context.watch<AppState>();
     final t = app.t;
     return Scaffold(
-      appBar: AppBar(title: const Text('确认订单')),
+      appBar: AppBar(title: Text(t.coTitle)),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
@@ -176,12 +178,12 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('联系方式', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                Text(t.coContact, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
                 const SizedBox(height: 12),
                 TextField(
                   controller: _email,
                   keyboardType: TextInputType.emailAddress,
-                  decoration: const InputDecoration(hintText: '邮箱（用于接收 eSIM）'),
+                  decoration: InputDecoration(hintText: t.coEmailHint),
                 ),
               ],
             ),
@@ -192,13 +194,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('收货信息（实体卡）', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                  Text(t.coShippingInfo, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
                   const SizedBox(height: 12),
-                  TextField(controller: _name, decoration: const InputDecoration(hintText: '收件人姓名')),
+                  TextField(controller: _name, decoration: InputDecoration(hintText: t.coRecipient)),
                   const SizedBox(height: 10),
-                  TextField(controller: _phone, keyboardType: TextInputType.phone, decoration: const InputDecoration(hintText: '联系电话')),
+                  TextField(controller: _phone, keyboardType: TextInputType.phone, decoration: InputDecoration(hintText: t.coPhone)),
                   const SizedBox(height: 10),
-                  TextField(controller: _address, maxLines: 3, decoration: const InputDecoration(hintText: '收货地址', alignLabelWithHint: true)),
+                  TextField(controller: _address, maxLines: 3, decoration: InputDecoration(hintText: t.coAddress, alignLabelWithHint: true)),
                 ],
               ),
             ),
@@ -208,7 +210,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('优惠码', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                Text(t.coCoupon, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
                 const SizedBox(height: 12),
                 Row(
                   children: [
@@ -216,14 +218,14 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       child: TextField(
                         controller: _coupon,
                         textCapitalization: TextCapitalization.characters,
-                        decoration: const InputDecoration(hintText: '输入优惠码，如 WELCOME10'),
+                        decoration: InputDecoration(hintText: t.coCouponHint),
                       ),
                     ),
                     const SizedBox(width: 10),
                     OutlinedButton(
                       style: OutlinedButton.styleFrom(minimumSize: const Size(80, 50)),
                       onPressed: _applyCoupon,
-                      child: const Text('使用'),
+                      child: Text(t.coApply),
                     ),
                   ],
                 ),
@@ -235,7 +237,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('支付方式', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                Text(t.coPaymentMethod, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
                 const SizedBox(height: 8),
                 if (_loadingPayments)
                   const Padding(
@@ -251,7 +253,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 else if (_gateways.isNotEmpty)
                   ..._gateways.map((g) => _gatewayTile(g))
                 else
-                  ..._fallback.map((f) => _payTile(f.$1, Icons.credit_card, AppColors.muted, f.$2)),
+                  ..._fallback.map((f) => _payTile(f.$1, Icons.credit_card, AppColors.muted, t.coMockPay)),
                 ..._gateways.where((g) => g.instructions.trim().isNotEmpty).map(
                       (g) => Padding(
                         padding: const EdgeInsets.only(top: 6, left: 4, right: 4),
@@ -268,8 +270,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           AppCard(
             child: Column(
               children: [
-                _amountRow('商品小计', _subtotal),
-                if (_discount > 0) _amountRow('优惠（${_couponResult!.code}）', -_discount),
+                _amountRow(t.coSubtotal, _subtotal),
+                if (_discount > 0) _amountRow(t.discountLabel('(${_couponResult!.code})'), -_discount),
                 if (app.isLoggedIn && _voucherBalance > 0)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
@@ -294,7 +296,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                 const Divider(height: 22),
                 Row(
                   children: [
-                    const Text('应付金额', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                    Text(t.coAmountDue, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
                     const Spacer(),
                     Text(context.read<AppState>().price(_total),
                         style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.primary)),
@@ -308,11 +310,11 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             onPressed: _busy ? null : _submit,
             child: _busy
                 ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                : Text('支付 ${context.read<AppState>().price(_total)}'),
+                : Text(t.checkoutPay(context.read<AppState>().price(_total))),
           ),
           const SizedBox(height: 8),
-          const Text('支付方式由后台配置，实时同步。',
-              textAlign: TextAlign.center, style: TextStyle(fontSize: 11, color: AppColors.muted)),
+          Text(t.coPaymentNote,
+              textAlign: TextAlign.center, style: const TextStyle(fontSize: 11, color: AppColors.muted)),
         ],
       ),
     );
@@ -378,7 +380,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
       ]),
       subtitle: g.mode == 'live'
           ? null
-          : const Text('人工确认', style: TextStyle(fontSize: 11, color: AppColors.muted)),
+          : Text(context.read<AppState>().t.coManualConfirm,
+              style: const TextStyle(fontSize: 11, color: AppColors.muted)),
       selected: selected,
     );
   }

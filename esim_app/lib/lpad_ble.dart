@@ -22,6 +22,7 @@ library;
 
 import 'package:flutter/services.dart';
 
+import 'i18n.dart';
 import 'lpad_errors.dart';
 
 /// Failure carrying the native error code, so callers branch on a stable
@@ -71,42 +72,42 @@ class LpadError implements Exception {
   ///
   /// [carrierName] improves the message when known (the metadata step usually
   /// supplies it before a download is attempted).
-  ErrorMessages messages({String? carrierName}) {
+  ErrorMessages messages(L t, {String? carrierName}) {
     final d = detailedCode;
     if (d != null) {
-      return DetailedErrorMessages(carrierName: carrierName).forCode(d);
+      return DetailedErrorMessages(t, carrierName: carrierName).forCode(d);
     }
     return ErrorMessages(
-      title: _transportTitle(code),
+      title: _transportTitle(t, code),
       bodyText: message,
       technical: '$code: $message',
     );
   }
 
-  static String _transportTitle(String code) {
+  static String _transportTitle(L t, String code) {
     switch (code) {
       case 'NOT_ENABLED':
-        return '蓝牙未开启';
+        return t.leBleOff;
       case 'PASSWORD_REQUIRED':
-        return '需要卡密码';
+        return t.leNeedCardPassword;
       case 'OPEN_FAILED':
-        return '连不上读卡器';
+        return t.leCannotOpenReader;
       case 'NO_IMEI':
-        return '设备不是 eSIM 卡';
+        return t.leNotEsim;
       case 'NOT_CONNECTED':
-        return '读卡器已断开';
+        return t.leReaderDisconnected;
       case 'BUSY':
-        return '上一个操作还在进行';
+        return t.leBusy;
       case 'CLIENT_FAILED':
-        return '协议栈初始化失败';
+        return t.leClientFailed;
       case 'NEED_CONFIRMATION_CODE':
-        return '需要确认码';
+        return t.leNeedConfirmationCode;
       case 'DOWNLOAD_FAILED':
-        return '下载失败';
+        return t.leDownloadFailedShort;
       case 'CANCELLED':
-        return '已取消';
+        return t.leCancelled;
       default:
-        return '操作失败';
+        return t.leOperationFailed;
     }
   }
 

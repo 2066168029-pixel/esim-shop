@@ -326,8 +326,8 @@ class _NativeLpaScreenState extends State<NativeLpaScreen> {
     if (q.known && q.allowed) return true;
 
     final msg = !q.known
-        ? q.reasonText
-        : (q.reason.isEmpty ? t.cwQuotaFull(q.boundCount, q.capacity) : q.reasonText);
+        ? q.reasonText(t)
+        : (q.reason.isEmpty ? t.cwQuotaFull(q.boundCount, q.capacity) : q.reasonText(t));
     _setMessage(msg, isError: true);
     return false;
   }
@@ -900,7 +900,7 @@ class _NativeLpaScreenState extends State<NativeLpaScreen> {
   /// 已绑定 / 容量，超额红色，并给出扩容入口。
   Widget _quotaRow() {
     final q = _quota!;
-    final text = q.known ? '${q.boundCount} / ${q.capacity}' : q.reasonText;
+    final text = q.known ? '${q.boundCount} / ${q.capacity}' : q.reasonText(t);
     final color = !q.known
         ? AppColors.muted
         : (q.allowed ? const Color(0xFF389E0D) : const Color(0xFFCF1322));

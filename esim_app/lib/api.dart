@@ -3,6 +3,8 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:http/http.dart' as http;
 
+import 'i18n.dart';
+
 /// Compile-time app identity, shown on the splash screen so a stalled build is
 /// still identifiable. Passed in from the build (`--dart-define`), with a
 /// fallback that intentionally does not match pubspec so a missing define is
@@ -359,22 +361,6 @@ class MyCard {
 
   bool get exists => id > 0;
 
-  /// Human label for the reader the operator selected.
-  String get adapterLabel {
-    switch (writeAdapter) {
-      case "esim_sgp22":
-        return "标准 eUICC（SGP.22）";
-      case "linksfield_ble":
-        return "Linksfield";
-      case "beesim_ble":
-        return "BeeSIM";
-      case "mock":
-        return "模拟";
-      default:
-        return writeAdapter.isEmpty ? "未配置" : writeAdapter;
-    }
-  }
-
   factory MyCard.fromJson(Map<String, dynamic> j) {
     final c = j["card"];
     final rows = (j["bindings"] ?? []) as List;
@@ -436,20 +422,24 @@ class CardQuota {
       );
 
   /// Machine-readable reason turned into something a customer can act on.
-  String get reasonText {
+  ///
+  /// Takes the caller's language pack: this text is shown in the installer UI,
+  /// so it must follow the selected language. An unrecognised reason is passed
+  /// through untranslated (it is a server diagnostic, not our copy).
+  String reasonText(L t) {
     switch (reason) {
       case "card_not_registered":
-        return "这张卡未在系统登记，请联系客服";
+        return t.leReasonNotRegistered;
       case "card_belongs_to_another_user":
-        return "这张卡属于其他账号，请联系客服";
+        return t.leReasonOtherUser;
       case "no_free_slots":
-        return "配额已满（$boundCount / $capacity），无法继续写入";
+        return t.leReasonNoSlots('$boundCount', '$capacity');
       case "card_is_lost":
-        return "这张卡已被标记为丢失，不可使用";
+        return t.leReasonLost;
       case "card_is_retired":
-        return "这张卡已停用";
+        return t.leReasonRetired;
       default:
-        return reason.isEmpty ? "无法写入" : reason;
+        return reason.isEmpty ? t.leReasonCannotWrite : reason;
     }
   }
 }
@@ -523,16 +513,16 @@ class SimJob {
   /// ICCID the server expects the card to end up with (read-back validation).
   String get expectedIccid => (meta["iccid"] ?? "").toString();
 
-  String get actionLabel {
+  String actionLabel(L t) {
     switch (action) {
       case "write":
-        return "写入 eSIM";
+        return t.leActionWrite;
       case "revoke":
-        return "删除 eSIM";
+        return t.leActionRevoke;
       case "switch":
-        return "切换号码";
+        return t.leActionSwitch;
       case "read_info":
-        return "读取卡信息";
+        return t.leActionReadInfo;
       default:
         return action;
     }

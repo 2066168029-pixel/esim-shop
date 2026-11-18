@@ -1,12 +1,28 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import 'store.dart';
 import 'theme.dart';
+
+/// Localized "connection failed" heading for [errorBox].
+///
+/// Resolves from the closest [AppState]; falls back to English when the widget
+/// is shown outside the app provider (tests / isolated previews).
+String _connectionFailedOf(BuildContext context) =>
+    context.read<AppState?>()?.t.connectionFailed ?? 'Connection failed';
 
 class StatusChip extends StatelessWidget {
   final String status;
   const StatusChip(this.status, {super.key});
   @override
   Widget build(BuildContext context) {
-    final (color, label) = statusStyle(status);
+    final color = statusColor(status);
+    // `fulfilled` has its own badge wording ("completed"), everything else
+    // borrows the shared order-status vocabulary.
+    final t = context.read<AppState?>()?.t;
+    final label = status == 'fulfilled'
+        ? (t?.stFulfilled ?? 'Completed')
+        : (t?.statusLabel(status) ?? status);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(color: color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(20)),
@@ -92,21 +108,29 @@ Widget emptyBox(String text, {IconData icon = Icons.inbox_outlined}) => Center(
       ),
     );
 
-Widget errorBox(String msg) => Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.cloud_off, color: AppColors.danger, size: 44),
-            const SizedBox(height: 14),
-            const Text('连接失败', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
-            const SizedBox(height: 6),
-            Text(msg, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textSub, fontSize: 13)),
-          ],
+/// A widget rather than a plain function so it can reach the [AppState]
+/// provider for the localized heading.
+class ErrorBox extends StatelessWidget {
+  final String msg;
+  const ErrorBox(this.msg, {super.key});
+
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.cloud_off, color: AppColors.danger, size: 44),
+              const SizedBox(height: 14),
+              Text(_connectionFailedOf(context), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+              const SizedBox(height: 6),
+              Text(msg, textAlign: TextAlign.center, style: const TextStyle(color: AppColors.textSub, fontSize: 13)),
+            ],
+          ),
         ),
-      ),
-    );
+      );
+}
 
 /// Brand mark used on the sign-in / register / reset-password screens.
 ///

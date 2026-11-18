@@ -27,8 +27,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:provider/provider.dart';
 
 import 'currency.dart';
+import 'i18n.dart';
+import 'store.dart';
 import 'theme.dart';
 
 /// What the caller should do once the sheet closes.
@@ -135,7 +138,7 @@ Future<AntomPayOutcome> showAntomPaySheet(
   BuildContext context, {
   required Future<AntomSession> Function() create,
   required Future<String> Function() checkStatus,
-  String title = '国际支付宝付款',
+  String? title,
 }) async {
   final outcome = await showModalBottomSheet<AntomPayOutcome>(
     context: context,
@@ -153,7 +156,8 @@ Future<AntomPayOutcome> showAntomPaySheet(
 class _AntomPaySheet extends StatefulWidget {
   final Future<AntomSession> Function() create;
   final Future<String> Function() checkStatus;
-  final String title;
+  /// Explicit title override; falls back to the localized default when null.
+  final String? title;
 
   const _AntomPaySheet({
     required this.create,
@@ -180,9 +184,13 @@ class _AntomPaySheetState extends State<_AntomPaySheet>
   /// Remaining seconds on the QR, refreshed once a second for the countdown.
   int _remain = -1;
 
+  /// Language pack, resolved once from the widget tree.
+  late L _t = context.read<AppState>().t;
+
   @override
   void initState() {
     super.initState();
+    _t = context.read<AppState>().t;
     _create();
   }
 
@@ -205,7 +213,7 @@ class _AntomPaySheetState extends State<_AntomPaySheet>
       if (!s.hasQr && s.normalUrl.isEmpty && s.deepLink.isEmpty) {
         setState(() {
           _loading = false;
-          _error = '没有拿到可用的支付链接，请稍后重试';
+          _error = _t.apNoLink;
         });
         return;
       }
@@ -271,15 +279,15 @@ class _AntomPaySheetState extends State<_AntomPaySheet>
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(const SnackBar(
-        content: Text('已复制支付链接'),
+      ..showSnackBar(SnackBar(
+        content: Text(_t.apLinkCopied),
         behavior: SnackBarBehavior.floating,
       ));
   }
 
   String get _countdown {
     if (_remain < 0) return '';
-    if (_remain <= 0) return '已过期';
+    if (_remain <= 0) return _t.apExpired;
     final m = (_remain ~/ 60).toString().padLeft(2, '0');
     final s = (_remain % 60).toString().padLeft(2, '0');
     return '$m:$s';
@@ -316,7 +324,7 @@ class _AntomPaySheetState extends State<_AntomPaySheet>
               padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Row(
                 children: [
-                  Text(widget.title,
+                  Text(widget.title ?? _t.apTitle,
                       style: const TextStyle(
                           fontSize: 17, fontWeight: FontWeight.w800)),
                   const Spacer(),
@@ -353,9 +361,9 @@ class _AntomPaySheetState extends State<_AntomPaySheet>
                   labelColor: AppColors.primary,
                   unselectedLabelColor: AppColors.muted,
                   indicatorColor: AppColors.primary,
-                  tabs: const [
-                    Tab(text: '扫码支付'),
-                    Tab(text: '跳转支付'),
+                  tabs: [
+                    Tab(text: _t.apTabQr),
+                    Tab(text: _t.apTabRedirect),
                   ],
                 ),
                 SizedBox(
@@ -389,7 +397,7 @@ class _AntomPaySheetState extends State<_AntomPaySheet>
             const SizedBox(height: 18),
             FilledButton(
               onPressed: _create,
-              child: const Text('重试'),
+              child: Text(_t.retry),
             ),
           ],
         ),
@@ -439,14 +447,14 @@ class _AntomPaySheetState extends State<_AntomPaySheet>
                       const Icon(Icons.qr_code_2,
                           size: 44, color: AppColors.muted),
                       const SizedBox(height: 10),
-                      const Text('二维码已过期',
-                          style: TextStyle(
+                      Text(_t.apQrExpired,
+                          style: const TextStyle(
                               fontWeight: FontWeight.w700,
                               color: AppColors.textSub)),
                       const SizedBox(height: 12),
                       FilledButton(
                         onPressed: _create,
-                        child: const Text('刷新二维码'),
+                        child: Text(_t.apRefreshQr),
                       ),
                     ],
                   ),
@@ -454,20 +462,20 @@ class _AntomPaySheetState extends State<_AntomPaySheet>
             ],
           ),
           const SizedBox(height: 14),
-          const Text('打开支付宝 / Alipay+ 钱包扫一扫',
-              style: TextStyle(
+          Text(_t.apScanHint,
+              style: const TextStyle(
                   fontWeight: FontWeight.w700, color: AppColors.text)),
           const SizedBox(height: 6),
           Text(
             s.amount > 0
-                ? '应付 ${formatInCurrency(s.amount, s.currency)}'
-                : '请按收银台显示金额支付',
+                ? _t.apAmountDue(formatInCurrency(s.amount, s.currency))
+                : _t.apPayAsShown,
             style: const TextStyle(color: AppColors.textSub, fontSize: 13),
           ),
           if (_countdown.isNotEmpty) ...[
             const SizedBox(height: 4),
             Text(
-              expired ? '二维码已过期，请刷新' : '二维码有效期 $_countdown',
+              expired ? _t.apQrExpiredRefresh : _t.apQrValid(_countdown),
               style: TextStyle(
                 fontSize: 12,
                 color: expired ? AppColors.danger : AppColors.muted,
@@ -481,7 +489,7 @@ class _AntomPaySheetState extends State<_AntomPaySheet>
                 child: OutlinedButton.icon(
                   onPressed: () => _copy(s.qrText),
                   icon: const Icon(Icons.copy_rounded, size: 18),
-                  label: const Text('复制链接'),
+                  label: Text(_t.apCopyLink),
                 ),
               ),
               const SizedBox(width: 12),
@@ -489,15 +497,15 @@ class _AntomPaySheetState extends State<_AntomPaySheet>
                 child: FilledButton.icon(
                   onPressed: _create,
                   icon: const Icon(Icons.refresh_rounded, size: 18),
-                  label: const Text('刷新'),
+                  label: Text(_t.apRefresh),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 12),
-          const Text(
-            '支付完成后请稍等，本页会自动确认',
-            style: TextStyle(fontSize: 12, color: AppColors.muted),
+          Text(
+            _t.apAutoConfirm,
+            style: const TextStyle(fontSize: 12, color: AppColors.muted),
           ),
         ],
       ),
@@ -521,20 +529,20 @@ class _AntomPaySheetState extends State<_AntomPaySheet>
                 color: AppColors.primary, size: 30),
           ),
           const SizedBox(height: 16),
-          const Text('在应用内打开收银台',
-              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+          Text(_t.apOpenCashier,
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
           const SizedBox(height: 8),
-          const Text(
-            '点击下方按钮进入 Alipay+ 收银台，可选择本机已安装的钱包或银行卡完成支付。',
+          Text(
+            _t.apOpenCashierBody,
             textAlign: TextAlign.center,
-            style: TextStyle(color: AppColors.textSub, height: 1.5, fontSize: 13),
+            style: const TextStyle(color: AppColors.textSub, height: 1.5, fontSize: 13),
           ),
           const SizedBox(height: 20),
           SizedBox(
             width: double.infinity,
             child: FilledButton(
               onPressed: link.isEmpty ? null : () => _copy(link),
-              child: const Text('复制支付链接'),
+              child: Text(_t.apCopyPayLink),
             ),
           ),
           if (s.deepLink.isNotEmpty) ...[
@@ -543,7 +551,7 @@ class _AntomPaySheetState extends State<_AntomPaySheet>
               width: double.infinity,
               child: OutlinedButton(
                 onPressed: () => _copy(s.deepLink),
-                child: const Text('复制钱包唤起链接'),
+                child: Text(_t.apCopyWalletLink),
               ),
             ),
           ],

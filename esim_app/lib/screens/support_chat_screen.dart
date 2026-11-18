@@ -7,7 +7,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../api.dart';
 import '../store.dart';
 import '../i18n.dart';
-import '../store.dart';
 import '../theme.dart';
 
 /// Customer-facing support chat. The device keeps an opaque `session_key` so the
@@ -200,7 +199,7 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
                   textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: AppColors.textSub, height: 1.5)),
             ),
             const SizedBox(height: 18),
-            ElevatedButton.icon(onPressed: _boot, icon: const Icon(Icons.refresh, size: 18), label: Text('重试')),
+            ElevatedButton.icon(onPressed: _boot, icon: const Icon(Icons.refresh, size: 18), label: Text(context.read<AppState>().t.retry)),
           ],
         ),
       );

@@ -18,8 +18,12 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+
+import 'i18n.dart';
+import 'store.dart';
 
 /// Result of one H5 checkout attempt.
 enum AlipayH5Result {
@@ -34,7 +38,10 @@ enum AlipayH5Result {
 ///
 /// The signed `order_string` is a query string; posting it as hidden form
 /// fields avoids query-string loss on cross-host redirects inside WebViews.
-String alipayH5Html(String chargeUrl, String orderString) {
+///
+/// [note] is the localized "opening Alipay…" line shown while the form posts;
+/// it defaults to English so the HTML builder stays usable without a context.
+String alipayH5Html(String chargeUrl, String orderString, {String note = 'Opening Alipay\u2026'}) {
   final fields = Uri.splitQueryString(orderString);
   final inputs = fields.entries
       .map((e) =>
@@ -56,7 +63,7 @@ String alipayH5Html(String chargeUrl, String orderString) {
 <body>
  <div class="box">
    <div class="spin"></div>
-   <div>正在前往支付宝…</div>
+   <div>${_esc(note)}</div>
  </div>
  <form id="f" method="post" action="${_esc(chargeUrl)}">$inputs</form>
  <script>document.getElementById('f').submit();</script>
@@ -90,8 +97,9 @@ class AlipayH5PayPage extends StatefulWidget {
   /// loads it instead of auto-posting the signed form.
   final String hostedUrl;
 
-  /// Window title, so the same screen serves domestic and global Alipay.
-  final String title;
+  /// Window title, so the same screen serves domestic, global and Stripe
+  /// cashiers. Null means "use the localized Alipay title".
+  final String? title;
 
   /// Polls `/api/payments/alipay/status`; returns the order status.
   final Future<String> Function() checkStatus;
@@ -103,10 +111,13 @@ class AlipayH5PayPage extends StatefulWidget {
     this.chargeUrl = "",
     this.orderString = "",
     this.hostedUrl = "",
-    this.title = "支付宝付款",
+    this.title,
     required this.checkStatus,
     this.pollInterval = const Duration(seconds: 3),
   });
+
+  /// Resolved window title for the current language.
+  String titleFor(L t) => title ?? t.alipayPayTitle;
 
   @override
   State<AlipayH5PayPage> createState() => _AlipayH5PayPageState();
@@ -117,6 +128,9 @@ class _AlipayH5PayPageState extends State<AlipayH5PayPage> {
   Timer? _timer;
   bool _settled = false;
   bool _hintShown = false;
+
+  /// Language pack, resolved once in initState.
+  late final L _t = context.read<AppState>().t;
 
   @override
   void initState() {
@@ -144,7 +158,7 @@ class _AlipayH5PayPageState extends State<AlipayH5PayPage> {
         widget.hostedUrl.isNotEmpty
             ? Uri.parse(widget.hostedUrl)
             : Uri.dataFromString(
-                alipayH5Html(widget.chargeUrl, widget.orderString),
+                alipayH5Html(widget.chargeUrl, widget.orderString, note: _t.alipayOpening),
                 mimeType: 'text/html',
                 encoding: Encoding.getByName('utf-8'),
               ),
@@ -177,9 +191,9 @@ class _AlipayH5PayPageState extends State<AlipayH5PayPage> {
     if (_hintShown) return;
     _hintShown = true;
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-      const SnackBar(
-        content: Text('未能打开支付宝，请确认已安装支付宝 App；也可返回后重新发起支付'),
-        duration: Duration(seconds: 6),
+      SnackBar(
+        content: Text(_t.alipayNotOpened),
+        duration: const Duration(seconds: 6),
       ),
     );
   }
@@ -221,7 +235,7 @@ class _AlipayH5PayPageState extends State<AlipayH5PayPage> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(widget.title),
+          title: Text(widget.titleFor(_t)),
           leading: IconButton(
             icon: const Icon(Icons.close),
             onPressed: () => _finish(AlipayH5Result.cancelled),

@@ -38,7 +38,12 @@ class _SearchScreenState extends State<SearchScreen> {
     final all = kFeaturedOrder
         .where((code) => _plans?.any((p) => p.countryCode == code) ?? false)
         .map(countryOf)
-        .where((c) => _q.isEmpty || c.nameZh.contains(_q) || c.nameEn.toLowerCase().contains(_q.toLowerCase()) || c.code.toLowerCase() == _q.toLowerCase())
+        .where((c) =>
+            _q.isEmpty ||
+            c.localizedName(context.read<AppState>().t).toLowerCase().contains(_q.toLowerCase()) ||
+            c.nameEn.toLowerCase().contains(_q.toLowerCase()) ||
+            c.nameZh.contains(_q) ||
+            c.code.toLowerCase() == _q.toLowerCase())
         .toList();
 
     return Scaffold(
@@ -78,7 +83,7 @@ class _Tile extends StatelessWidget {
   Widget build(BuildContext context) {
     return AppCard(
       padding: const EdgeInsets.all(10),
-      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PlansScreen(initialCountry: c.code, title: c.nameZh))),
+      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PlansScreen(initialCountry: c.code, title: c.localizedName(context.read<AppState>().t)))),
       child: Row(
         children: [
           ClipRRect(
@@ -91,7 +96,7 @@ class _Tile extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(c.nameZh, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                Text(c.localizedName(context.read<AppState>().t), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 2),
                 Text(c.nameEn, style: const TextStyle(fontSize: 12.5, color: AppColors.textSub)),
               ],

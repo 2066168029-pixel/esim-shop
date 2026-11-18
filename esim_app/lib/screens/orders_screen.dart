@@ -92,7 +92,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                 child: !loggedIn
                     ? _needLogin(app)
                     : _err != null
-                        ? errorBox(_err!)
+                        ? ErrorBox(_err!)
                         : _orders == null
                             ? loadingBox()
                             : _filtered.isEmpty
@@ -394,7 +394,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
       );
 
   Widget _statusPill(AppState app, String status) {
-    final (color, _) = statusStyle(status);
+    final color = statusColor(status);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(color: color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(20)),

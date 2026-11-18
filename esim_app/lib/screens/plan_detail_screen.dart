@@ -190,10 +190,10 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
                 const SizedBox(height: 20),
                 Text(t.pdNotice, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 8),
-                const _Bullet('购买后可在「订单」中查看 eSIM 二维码，扫码即可安装。'),
-                const _Bullet('请在有效期内激活，激活后开始计算流量与天数。'),
-                const _Bullet('实体卡用户可通过蓝牙写卡器将套餐写入卡片。'),
-                const _Bullet('激活后不支持退款，请确认目的地后再购买。'),
+                _Bullet(t.pdBulletQr),
+                _Bullet(t.pdBulletActivate),
+                _Bullet(t.pdBulletPhysical),
+                _Bullet(t.pdBulletNoRefund),
 
                 const SizedBox(height: 24),
                 if (soldOut)

@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
 
+import 'i18n.dart';
+
 /// Country / region metadata (Onlylink style: small flag + Chinese name).
+///
+/// `nameZh` / `nameEn` are kept for data compatibility and internal search,
+/// but anything rendered to the user must go through [localizedName].
 class Country {
   final String code; // matches plan.country_code
   final String nameZh;
@@ -9,6 +14,37 @@ class Country {
 
   /// ISO-3166 alpha-2 for flag rendering (regions map to a representative flag).
   String get iso2 => const {'GLOBAL': 'UN', 'ASIA': 'UN', 'EU': 'EU'}[code] ?? code;
+
+  /// Display name in the user's language.
+  ///
+  /// Unknown codes fall back to the English name so an unmapped destination
+  /// never shows Chinese to a non-Chinese user.
+  String localizedName(L t) {
+    switch (code) {
+      case 'GLOBAL':
+        return t.ctryGlobal;
+      case 'ASIA':
+        return t.ctryAsia;
+      case 'VN':
+        return t.ctryVN;
+      case 'JP':
+        return t.ctryJP;
+      case 'US':
+        return t.ctryUS;
+      case 'TH':
+        return t.ctryTH;
+      case 'KR':
+        return t.ctryKR;
+      case 'SG':
+        return t.ctrySG;
+      case 'EU':
+        return t.ctryEU;
+      case 'HK':
+        return t.ctryHK;
+      default:
+        return nameEn;
+    }
+  }
 }
 
 const Map<String, Country> kCountries = {

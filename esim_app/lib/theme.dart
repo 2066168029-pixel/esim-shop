@@ -235,26 +235,26 @@ ThemeData buildTheme() {
   );
 }
 
-/// 状态标签 + 颜色（保持向后兼容）
-(Color, String) statusStyle(String status) {
+/// Status colour only.
+///
+/// Label text never lives here: a theme file must not own copy, otherwise every
+/// status chip shows Chinese in every language. Callers pair this with
+/// `L.statusLabel(status)` (see [StatusChip] in widgets.dart).
+Color statusColor(String status) {
   switch (status) {
     case "fulfilled":
-      return (AppColors.success, "已完成");
-    case "paid":
-      return (AppColors.warn, "已支付");
-    case "pending":
-      return (AppColors.muted, "待支付");
-    case "cancelled":
-      return (AppColors.danger, "已取消");
-    case "refunded":
-      return (AppColors.danger, "已退款");
     case "active":
-      return (AppColors.success, "使用中");
+      return AppColors.success;
+    case "paid":
+      return AppColors.warn;
     case "issued":
-      return (AppColors.primary, "待激活");
+      return AppColors.primary;
+    case "cancelled":
+    case "refunded":
+      return AppColors.danger;
+    case "pending":
     case "expired":
-      return (AppColors.muted, "已过期");
     default:
-      return (AppColors.muted, status);
+      return AppColors.muted;
   }
 }

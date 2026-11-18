@@ -63,7 +63,7 @@ class _HomeScreenState extends State<HomeScreen> {
               slivers: [
                 const SliverToBoxAdapter(child: TopBar(showBrand: true)),
                 if (_err != null)
-                  SliverFillRemaining(child: errorBox(_err!))
+                  SliverFillRemaining(child: ErrorBox(_err!))
                 else if (_plans == null)
                   SliverFillRemaining(hasScrollBody: false, child: loadingBox())
                 else ...[

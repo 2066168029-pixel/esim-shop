@@ -217,7 +217,7 @@ class _AccountScreenState extends State<AccountScreen> {
                     ]),
                     if (app.totalDataGb > 0) ...[
                       const SizedBox(height: 15),
-                      _usageBar(app),
+                      _usageBar(context, app),
                     ],
                     const SizedBox(height: 13),
                     Container(
@@ -406,7 +406,7 @@ class _AccountScreenState extends State<AccountScreen> {
       );
 
   /// 「我的 eSIM」总流量进度条 —— 已用 / 总量
-  Widget _usageBar(dynamic app) {
+  Widget _usageBar(BuildContext context, dynamic app) {
     final total = app.totalDataGb as double;
     final used = app.usedDataGb as double;
     final pct = total > 0 ? (used / total).clamp(0.0, 1.0) : 0.0;
@@ -434,7 +434,7 @@ class _AccountScreenState extends State<AccountScreen> {
             ),
             const Spacer(),
             Text(
-              '剩余 ${_fmtGb((total - used).clamp(0.0, total))}',
+              '${context.read<AppState>().t.acRemaining} ${_fmtGb((total - used).clamp(0.0, total))}',
               style: const TextStyle(fontSize: 11.5, color: AppColors.muted),
             ),
           ],

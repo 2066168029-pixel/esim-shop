@@ -329,7 +329,7 @@ class _CardWriterScreenV2State extends State<CardWriterScreenV2> {
         try {
           quota = await context.read<AppState>().api.bindCard(eid);
           note(t.cwQuotaLine(quota.boundCount, quota.capacity));
-          if (!quota.allowed) note(quota.reasonText);
+          if (!quota.allowed) note(quota.reasonText(t));
         } catch (e) {
           note(t.cwQuotaCheckFailed('$e'));
         }
@@ -374,7 +374,7 @@ class _CardWriterScreenV2State extends State<CardWriterScreenV2> {
         _connectStage = null;
         _profiles = [];
         _eid = null;
-        _errorCard = e.messages();
+        _errorCard = e.messages(context.read<AppState>().t);
       });
     } catch (e) {
       if (!mounted) return;
@@ -501,7 +501,7 @@ class _CardWriterScreenV2State extends State<CardWriterScreenV2> {
       if (code != 0) {
         _appendInfo(t.cwOpResultCode(label, code));
         if (mounted) {
-          final msg = const DetailedErrorMessages().forCode(code);
+          final msg = DetailedErrorMessages(context.read<AppState>().t).forCode(code);
           setState(() {
             _errorCard = msg;
           });
@@ -522,7 +522,7 @@ class _CardWriterScreenV2State extends State<CardWriterScreenV2> {
       _appendInfo(t.cwOpSucceeded(label, iccid));
     } on vendor.LpadError catch (e) {
       _appendInfo(t.cwOpFailed(label, e.message));
-      if (mounted) setState(() => _errorCard = e.messages());
+      if (mounted) setState(() => _errorCard = e.messages(context.read<AppState>().t));
     } catch (e) {
       _appendInfo(t.cwOpFailed(label, '$e'));
     } finally {
@@ -814,7 +814,7 @@ class _CardWriterScreenV2State extends State<CardWriterScreenV2> {
     // number on an admin screen.
     final quota = _quota;
     if (quota != null && !quota.allowed) {
-      setState(() => _error = quota.reasonText);
+      setState(() => _error = quota.reasonText(t));
       return;
     }
 
@@ -1022,7 +1022,7 @@ class _CardWriterScreenV2State extends State<CardWriterScreenV2> {
         _progress = null;
         // Same three-part shape the SDK demo shows: what failed, what it means
         // in user terms, and the codes support will ask for.
-        _errorCard = e.messages(carrierName: _lastCarrierName);
+        _errorCard = e.messages(context.read<AppState>().t, carrierName: _lastCarrierName);
         _error = null;
       });
     } catch (e) {
@@ -1311,7 +1311,7 @@ class _CardWriterScreenV2State extends State<CardWriterScreenV2> {
                   child: Text(
                     _quota!.known
                         ? '${_quota!.boundCount} / ${_quota!.capacity}'
-                        : _quota!.reasonText,
+                        : _quota!.reasonText(t),
                     style: TextStyle(
                       fontSize: 12,
                       fontFamily: 'monospace',
@@ -1711,7 +1711,7 @@ class _CardWriterScreenV2State extends State<CardWriterScreenV2> {
       // No onProgress: the job log is silent by design. The progress ladder is
       // only useful while debugging a specific card, and it used to flood the
       // panel once a minute with lines nobody was reading.
-      outcome = await executor.run(job);
+      outcome = await executor.run(job, t);
     } catch (e) {
       outcome = JobOutcome.failure('\u6267\u884c\u5f02\u5e38\uff1a$e',
           detail: {'job_no': job.jobNo});

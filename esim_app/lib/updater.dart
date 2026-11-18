@@ -7,7 +7,10 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:provider/provider.dart';
+
 import 'api.dart';
+import 'store.dart';
 import 'theme.dart';
 
 /// Checks the backend for a newer APK and offers to download + install it.
@@ -39,22 +42,25 @@ class AppUpdater {
     final force = latest['force'] == true;
     final notes = (latest['notes'] ?? '').toString();
     final ver = latest['version'] ?? '';
+    // Read the language pack before opening the dialog: this runs from a
+    // startup callback, so the widget tree must not be watched after await.
+    final t = context.read<AppState>().t;
 
     await showDialog(
       context: context,
       barrierDismissible: !force,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: Row(children: const [
-          Icon(Icons.system_update_alt_rounded, color: AppColors.primary),
-          SizedBox(width: 8),
-          Text('发现新版本', style: TextStyle(fontWeight: FontWeight.w800)),
+        title: Row(children: [
+          const Icon(Icons.system_update_alt_rounded, color: AppColors.primary),
+          const SizedBox(width: 8),
+          Flexible(child: Text(t.updNewVersion, style: const TextStyle(fontWeight: FontWeight.w800))),
         ]),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('最新版本：$ver', style: const TextStyle(fontWeight: FontWeight.w700)),
+            Text(t.updLatestVer('$ver'), style: const TextStyle(fontWeight: FontWeight.w700)),
             if (notes.isNotEmpty) ...[
               const SizedBox(height: 8),
               Text(notes, style: const TextStyle(fontSize: 13, height: 1.5, color: AppColors.textSub)),
@@ -63,13 +69,13 @@ class AppUpdater {
         ),
         actions: [
           if (!force)
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('稍后')),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t.later)),
           ElevatedButton(
             onPressed: () {
               Navigator.pop(ctx);
               downloadAndInstall(context, url);
             },
-            child: const Text('立即更新'),
+            child: Text(t.updUpdateNow),
           ),
         ],
       ),
@@ -78,8 +84,9 @@ class AppUpdater {
 
   /// Download the APK then open the system installer.
   static Future<void> downloadAndInstall(BuildContext context, String url) async {
+    final t = context.read<AppState>().t;
     final messenger = ScaffoldMessenger.maybeOf(context);
-    messenger?.showSnackBar(const SnackBar(content: Text('正在下载更新…'), duration: Duration(seconds: 30)));
+    messenger?.showSnackBar(SnackBar(content: Text(t.updDownloading), duration: const Duration(seconds: 30)));
     try {
       final dir = await getTemporaryDirectory();
       final savePath = '${dir.path}/onlylink-update.apk';
@@ -87,11 +94,11 @@ class AppUpdater {
       messenger?.hideCurrentSnackBar();
       final res = await OpenFilex.open(savePath, type: 'application/vnd.android.package-archive');
       if (res.type != ResultType.done) {
-        messenger?.showSnackBar(SnackBar(content: Text('无法打开安装包：${res.message}'), backgroundColor: AppColors.danger));
+        messenger?.showSnackBar(SnackBar(content: Text(t.updOpenFailed(res.message)), backgroundColor: AppColors.danger));
       }
     } catch (e) {
       messenger?.hideCurrentSnackBar();
-      messenger?.showSnackBar(SnackBar(content: Text('下载失败：$e'), backgroundColor: AppColors.danger));
+      messenger?.showSnackBar(SnackBar(content: Text(t.updDownloadFailed('$e')), backgroundColor: AppColors.danger));
     }
   }
 

@@ -25,10 +25,15 @@
 library;
 
 import 'api.dart';
+import 'i18n.dart';
 import 'lpad_ble.dart' as vendor;
 
-/// Called as the job moves through its steps. [detail] is user-facing.
-typedef JobProgress = void Function(String stage, String detail);
+/// Called as the job moves through its steps.
+///
+/// [shown] is localized and safe to display on the phone; [raw] is the
+/// untranslated diagnostic that is worth logging but must not reach a
+/// non-Chinese user's screen.
+typedef JobProgress = void Function(String stage, String shown, {String? raw});
 
 /// What the executor did, ready to post to `/api/sim/jobs/{no}/result`.
 class JobOutcome {
@@ -53,37 +58,39 @@ class JobExecutor {
   JobExecutor(this.mac);
 
   /// Run [job] (already claimed -- it carries its own payload).
-  Future<JobOutcome> run(SimJob job, {JobProgress? onProgress}) async {
+  /// [t] localizes everything the phone displays; the reported [JobOutcome]
+  /// message stays as returned by the card stack, for operators.
+  Future<JobOutcome> run(SimJob job, L t, {JobProgress? onProgress}) async {
     switch (job.action) {
       case 'write':
-        return _runWrite(job, onProgress);
+        return _runWrite(job, t, onProgress);
       case 'read_info':
-        return _runReadInfo(job, onProgress);
+        return _runReadInfo(job, t, onProgress);
       case 'revoke':
-        return _runRevoke(job, onProgress);
+        return _runRevoke(job, t, onProgress);
       case 'switch':
-        return _runSwitch(job, onProgress);
+        return _runSwitch(job, t, onProgress);
       default:
-        return JobOutcome.failure('不支持的作业类型：${job.action}',
+        return JobOutcome.failure(t.leUnsupportedJob(job.action),
             detail: {'job_no': job.jobNo});
     }
   }
 
   /// `LpadBle.download` blocks on the native side for the whole write.
-  Future<JobOutcome> _runWrite(SimJob job, JobProgress? onProgress) async {
+  Future<JobOutcome> _runWrite(SimJob job, L t, JobProgress? onProgress) async {
     final code = job.activationCode;
     if (code.isEmpty) {
-      return JobOutcome.failure('作业缺少激活码（LPA:1\$...），无法写卡',
+      return JobOutcome.failure(t.leJobNoActivationCode,
           detail: {'job_no': job.jobNo});
     }
 
     try {
-      onProgress?.call('write', '正在下载并写入 profile…');
+      onProgress?.call('write', t.leWritingProfile);
       final result = await vendor.LpadBle.download(code);
 
       if (result.resultCode != 0) {
         return JobOutcome.failure(
-          '写卡失败（resultCode=${result.resultCode}）',
+          t.leWriteFailed('${result.resultCode}'),
           detail: {
             'job_no': job.jobNo,
             'iccid': result.iccid,
@@ -97,7 +104,7 @@ class JobExecutor {
       final expected = job.expectedIccid;
       if (expected.isNotEmpty && result.iccid.isNotEmpty && expected != result.iccid) {
         return JobOutcome.failure(
-          '写卡 ICCID 不匹配：期望 $expected，实际 ${result.iccid}',
+          t.leIccidMismatch(expected, result.iccid),
           detail: {
             'job_no': job.jobNo,
             'iccid': result.iccid,
@@ -106,14 +113,14 @@ class JobExecutor {
         );
       }
 
-      onProgress?.call('refresh', '正在刷新卡片状态…');
+      onProgress?.call('refresh', t.leRefreshingCard);
       try {
         await vendor.LpadBle.resetDevice();
       } catch (_) {}
 
       return JobOutcome(
         ok: true,
-        message: '已写入 profile ${result.iccid}',
+        message: t.leProfileWritten(result.iccid),
         detail: {
           'job_no': job.jobNo,
           'iccid': result.iccid,
@@ -121,17 +128,17 @@ class JobExecutor {
         },
       );
     } catch (e) {
-      return JobOutcome.failure('写卡失败：$e', detail: {'job_no': job.jobNo});
+      return JobOutcome.failure(t.leWriteFailedWith('$e'), detail: {'job_no': job.jobNo});
     }
   }
 
-  Future<JobOutcome> _runReadInfo(SimJob job, JobProgress? onProgress) async {
+  Future<JobOutcome> _runReadInfo(SimJob job, L t, JobProgress? onProgress) async {
     try {
-      onProgress?.call('eid', '正在读取 EID…');
+      onProgress?.call('eid', t.leReadingEid);
       final eid = await vendor.LpadBle.eid() ?? '';
 
       onProgress?.call(
-          'profiles', 'EID ${eid.isEmpty ? "未知" : eid}，正在读 profile 列表…');
+          'profiles', t.leReadingProfiles(eid.isEmpty ? t.leUnknown : eid));
       final profiles = await vendor.LpadBle.listProfiles();
 
       // ES10b GetEuiccInfo2 carries the card's remaining non-volatile memory.
@@ -150,7 +157,7 @@ class JobExecutor {
 
       return JobOutcome(
         ok: true,
-        message: '读取到 ${profiles.length} 个 profile',
+        message: t.leProfilesReadInt(profiles.length),
         detail: {
           'eid': eid,
           'card_info': cardInfo,
@@ -168,14 +175,14 @@ class JobExecutor {
         },
       );
     } catch (e) {
-      return JobOutcome.failure('读取卡信息失败：$e', detail: {'job_no': job.jobNo});
+      return JobOutcome.failure(t.leReadInfoFailed('$e'), detail: {'job_no': job.jobNo});
     }
   }
 
-  Future<JobOutcome> _runRevoke(SimJob job, JobProgress? onProgress) async {
+  Future<JobOutcome> _runRevoke(SimJob job, L t, JobProgress? onProgress) async {
     final iccid = (job.meta['iccid'] ?? '').toString();
     if (iccid.isEmpty) {
-      return JobOutcome.failure('作业缺少 ICCID，无法删除 profile',
+      return JobOutcome.failure(t.leJobNoIccid,
           detail: {'job_no': job.jobNo});
     }
 
@@ -185,10 +192,10 @@ class JobExecutor {
       final profiles = await vendor.LpadBle.listProfiles();
       final match = profiles.where((p) => p.iccid == iccid).toList();
       if (match.isNotEmpty && match.first.isEnabled) {
-        onProgress?.call('disable', '正在停用 $iccid…');
+        onProgress?.call('disable', t.leDisablingProfile(iccid));
         final disableCode = await vendor.LpadBle.disable(iccid);
         if (disableCode != 0) {
-          return JobOutcome.failure('停用失败（resultCode=$disableCode）',
+          return JobOutcome.failure(t.leDisableFailed('$disableCode'),
               detail: {'iccid': iccid, 'job_no': job.jobNo});
         }
         try {
@@ -196,10 +203,10 @@ class JobExecutor {
         } catch (_) {}
       }
 
-      onProgress?.call('revoke', '正在删除 profile $iccid…');
+      onProgress?.call('revoke', t.leDeletingProfile(iccid));
       final code = await vendor.LpadBle.delete(iccid);
       if (code != 0) {
-        return JobOutcome.failure('删除失败（resultCode=$code）',
+        return JobOutcome.failure(t.leDeleteFailed('$code'),
             detail: {'iccid': iccid, 'job_no': job.jobNo});
       }
 
@@ -209,33 +216,33 @@ class JobExecutor {
       } catch (_) {}
       final after = await vendor.LpadBle.listProfiles();
       if (after.any((p) => p.iccid == iccid)) {
-        return JobOutcome.failure('删除未生效：卡上仍然存在该 profile',
+        return JobOutcome.failure(t.leDeleteIneffective,
             detail: {'iccid': iccid, 'job_no': job.jobNo});
       }
 
       return JobOutcome(
         ok: true,
-        message: '已删除 profile $iccid',
+        message: t.leProfileDeleted(iccid),
         detail: {'iccid': iccid, 'job_no': job.jobNo},
       );
     } catch (e) {
-      return JobOutcome.failure('删除失败：$e',
+      return JobOutcome.failure(t.leDeleteFailedWith('$e'),
           detail: {'iccid': iccid, 'job_no': job.jobNo});
     }
   }
 
-  Future<JobOutcome> _runSwitch(SimJob job, JobProgress? onProgress) async {
+  Future<JobOutcome> _runSwitch(SimJob job, L t, JobProgress? onProgress) async {
     final iccid = (job.meta['iccid'] ?? '').toString();
     if (iccid.isEmpty) {
-      return JobOutcome.failure('作业缺少 ICCID，无法切换 profile',
+      return JobOutcome.failure(t.leJobNoIccidSwitch,
           detail: {'job_no': job.jobNo});
     }
 
     try {
-      onProgress?.call('switch', '正在启用 profile $iccid…');
+      onProgress?.call('switch', t.leEnablingProfile(iccid));
       final code = await vendor.LpadBle.enable(iccid);
       if (code != 0) {
-        return JobOutcome.failure('启用失败（resultCode=$code）',
+        return JobOutcome.failure(t.leEnableFailed('$code'),
             detail: {'iccid': iccid, 'job_no': job.jobNo});
       }
 
@@ -245,11 +252,11 @@ class JobExecutor {
 
       return JobOutcome(
         ok: true,
-        message: '已启用 profile $iccid',
+        message: t.leProfileEnabled(iccid),
         detail: {'iccid': iccid, 'job_no': job.jobNo},
       );
     } catch (e) {
-      return JobOutcome.failure('切换失败：$e',
+      return JobOutcome.failure(t.leSwitchFailed('$e'),
           detail: {'iccid': iccid, 'job_no': job.jobNo});
     }
   }

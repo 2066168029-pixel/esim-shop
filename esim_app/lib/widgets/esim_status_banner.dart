@@ -11,25 +11,21 @@ import '../theme.dart';
 /// A one-line banner that tells the customer, up front, whether *this phone*
 /// can install an eSIM.
 ///
-/// Why a banner and not a spinner or a dialog: the capability answer is a
-/// property of the handset, not of the action the user just took. Surfacing it
-/// on the home screen answers "can I use this app on my phone?" before the
-/// customer buys anything, which is the question that actually loses orders.
-///
-/// Three visible states, matching [ESimCapability]:
-///   supported            -> blue/green "this phone supports eSIM"
-///   hasEuicc && disabled -> amber "supported but switched off" + a button
-///   unsupported          -> grey "use the QR code on another device"
+/// Division of labour with [EsimCapabilityDialog]: the dialog announces the
+/// answer once, on first launch. This banner is the *persistent* state for the
+/// one case the customer needs to keep acting on -- hardware present but eSIM
+/// switched off -- so they can reach settings without hunting for it. Supported
+/// and unsupported both stay silent here, because the dialog already said it and
+/// a stuck banner on every launch becomes furniture.
 ///
 /// A null capability (probe still running, or it failed) renders nothing --
 /// we never guess "unsupported" from a transient error.
 class EsimStatusBanner extends StatelessWidget {
-  /// Hide the banner entirely when supported. Most customers are on a phone
-  /// that works; telling them so on every launch is noise. Unsupported and
-  /// needs-enabling are the cases worth interrupting for.
-  final bool hideWhenSupported;
+  /// When false, also show the banner for the supported case (used nowhere by
+  /// default, kept for screens that want to state the positive explicitly).
+  final bool showWhenSupported;
 
-  const EsimStatusBanner({super.key, this.hideWhenSupported = true});
+  const EsimStatusBanner({super.key, this.showWhenSupported = false});
 
   @override
   Widget build(BuildContext context) {
@@ -43,7 +39,7 @@ class EsimStatusBanner extends StatelessWidget {
     final t = app.t;
 
     if (cap.supported) {
-      if (hideWhenSupported) return const SizedBox.shrink();
+      if (!showWhenSupported) return const SizedBox.shrink();
       return _Banner(
         icon: Icons.verified_rounded,
         fg: AppColors.primaryDark,
@@ -55,7 +51,7 @@ class EsimStatusBanner extends StatelessWidget {
     }
 
     // Hardware present, eSIM off: the only case the user can fix themselves,
-    // so it gets the strongest call to action.
+    // so it keeps a permanent banner with a direct action.
     if (cap.hasEuicc) {
       return _Banner(
         icon: Icons.toggle_off_rounded,
@@ -80,15 +76,8 @@ class EsimStatusBanner extends StatelessWidget {
       );
     }
 
-    // Genuinely unsupported.
-    return _Banner(
-      icon: Icons.info_outline_rounded,
-      fg: AppColors.textSub,
-      bg: AppColors.surface2,
-      border: AppColors.border,
-      title: _unsupportedTitle(t),
-      subtitle: _unsupportedHint(t),
-    );
+    // Genuinely unsupported: the dialog already covered it on first launch.
+    return const SizedBox.shrink();
   }
 
   // ---- copy -------------------------------------------------------------
@@ -112,14 +101,6 @@ class EsimStatusBanner extends StatelessWidget {
   String _disabledHint(L t) => t.lang == AppLang.zh
       ? '请先在系统设置中启用 eSIM，然后回到这里安装'
       : 'Enable eSIM in system settings, then come back to install';
-
-  String _unsupportedTitle(L t) => t.lang == AppLang.zh
-      ? '本机不支持 eSIM'
-      : 'This phone does not support eSIM';
-
-  String _unsupportedHint(L t) => t.lang == AppLang.zh
-      ? '可扫码或输入激活码，在另一台支持 eSIM 的设备上安装'
-      : 'Scan the QR code or enter the code on another eSIM-capable device';
 
   String _openSettingsLabel(L t) =>
       t.lang == AppLang.zh ? '去系统设置' : 'Open settings';

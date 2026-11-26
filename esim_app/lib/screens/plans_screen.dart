@@ -26,24 +26,51 @@ class _PlansScreenState extends State<PlansScreen> {
   int? _dayFilter;
   String _q = "";
 
+  /// Language the current [_plans] were fetched in. Plan titles and prices are
+  /// localised server-side, so a language switch invalidates the cached list.
+  AppLang? _loadedLang;
+
   @override
   void initState() {
     super.initState();
     _country = widget.initialCountry ?? "";
+    _loadedLang = context.read<AppState>().lang;
     _load();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Changing the language in Settings only notified listeners; this screen
+    // kept showing the old list until the app was restarted, because it fetched
+    // once in initState. Refetch when the language actually changes.
+    final lang = context.watch<AppState>().lang;
+    if (_loadedLang != null && _loadedLang != lang) {
+      _loadedLang = lang;
+      // Deferred: _load calls setState, which is illegal during the build pass
+      // that notifyListeners() just triggered.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _load();
+      });
+    }
   }
 
   Future<void> _load() async {
     setState(() { _plans = null; _err = null; });
     try {
       final app = context.read<AppState>();
+      final lang = app.lang;
       final p = await app.api.plans(
           country: _country.isEmpty ? null : _country,
           sort: "price",
-          lang: app.lang.code);
+          lang: lang.code);
+      if (!mounted) return;
+      // Drop a response that lands after the user already switched again,
+      // otherwise a slow fetch can overwrite a faster, newer one.
+      if (app.lang != lang) return;
       setState(() => _plans = p);
     } catch (e) {
-      setState(() => _err = '$e');
+      if (mounted) setState(() => _err = '$e');
     }
   }
 

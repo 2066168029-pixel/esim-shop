@@ -6,6 +6,7 @@ import 'app_monitor.dart';
 import 'store.dart';
 import 'theme.dart';
 import 'updater.dart';
+import 'widgets/esim_capability_dialog.dart';
 import 'screens/home_screen.dart';
 import 'screens/plans_screen.dart';
 import 'screens/activate_screen.dart';
@@ -43,6 +44,9 @@ class _Gate extends StatefulWidget {
 }
 
 class _GateState extends State<_Gate> {
+  /// Guards the one-shot eSIM dialog so a rebuild of _Gate cannot re-trigger it.
+  bool _esimDialogTried = false;
+
   @override
   void initState() {
     super.initState();
@@ -55,6 +59,25 @@ class _GateState extends State<_Gate> {
       await Future.delayed(const Duration(seconds: 2));
       if (mounted) AppUpdater.maybePrompt(context);
     });
+    _scheduleEsimDialog();
+  }
+
+  /// Show the eSIM capability result once, after the startup probe finishes.
+  ///
+  /// Polls the already-in-flight probe rather than awaiting it here, so a slow
+  /// or broken channel cannot hold up the splash. Gives up after ~10s and shows
+  /// nothing, which is the honest answer when the platform never responds.
+  Future<void> _scheduleEsimDialog() async {
+    for (var i = 0; i < 20; i++) {
+      await Future.delayed(const Duration(milliseconds: 500));
+      if (!mounted || _esimDialogTried) return;
+      final app = context.read<AppState>();
+      if (app.ready && !app.esimCapabilityPending) {
+        _esimDialogTried = true;
+        await EsimCapabilityDialog.maybeShow(context);
+        return;
+      }
+    }
   }
 
   /// Watchdog: if state initialisation has not completed within a few seconds,

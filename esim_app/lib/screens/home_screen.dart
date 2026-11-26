@@ -23,20 +23,43 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Plan>? _plans;
   String? _err;
 
+  /// Language the current [_plans] were fetched in; plan titles and prices are
+  /// localised server-side, so a switch invalidates the cached list.
+  AppLang? _loadedLang;
+
   @override
   void initState() {
     super.initState();
+    _loadedLang = context.read<AppState>().lang;
     _load();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Same bug as PlansScreen: one fetch in initState meant the home list kept
+    // the old language until the app was relaunched.
+    final lang = context.watch<AppState>().lang;
+    if (_loadedLang != null && _loadedLang != lang) {
+      _loadedLang = lang;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _load();
+      });
+    }
   }
 
   Future<void> _load() async {
     setState(() { _err = null; _plans = null; });
     try {
       final app = context.read<AppState>();
-      final p = await app.api.plans(lang: app.lang.code);
+      final lang = app.lang;
+      final p = await app.api.plans(lang: lang.code);
+      if (!mounted) return;
+      // Ignore a response that arrives after the user switched again.
+      if (app.lang != lang) return;
       setState(() => _plans = p);
     } catch (e) {
-      setState(() => _err = '$e');
+      if (mounted) setState(() => _err = '$e');
     }
     // The hero card reports how many cards the customer holds, but the stats
     // were only ever refreshed from the 我的 tab, so this stayed at 0 here and

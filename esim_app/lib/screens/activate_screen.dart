@@ -33,9 +33,16 @@ class _ActivateScreenState extends State<ActivateScreen> {
   @override
   void initState() {
     super.initState();
-    ESimInstaller.capability().then((c) {
-      if (mounted) setState(() => _cap = c);
-    });
+    // The startup probe in AppState already resolved this; reuse it instead of
+    // hitting the platform channel again. Only re-probe if it never resolved.
+    final app = context.read<AppState>();
+    if (app.esimCapability != null) {
+      _cap = app.esimCapability;
+    } else {
+      ESimInstaller.capability().then((c) {
+        if (mounted) setState(() => _cap = c);
+      });
+    }
   }
 
   @override

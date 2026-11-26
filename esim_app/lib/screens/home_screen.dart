@@ -10,6 +10,7 @@ import 'plan_detail_v2.dart';
 import '../theme.dart';
 import '../topbar.dart';
 import '../widgets.dart';
+import '../widgets/esim_status_banner.dart';
 
 class HomeScreen extends StatefulWidget {
   final void Function(int tab)? onGoTab;
@@ -62,6 +63,10 @@ class _HomeScreenState extends State<HomeScreen> {
             child: CustomScrollView(
               slivers: [
                 const SliverToBoxAdapter(child: TopBar(showBrand: true)),
+                // Answer "can my phone do this?" before the customer picks a
+                // plan. Renders nothing when supported (the common case) or
+                // while the startup probe is still unresolved.
+                const SliverToBoxAdapter(child: EsimStatusBanner()),
                 if (_err != null)
                   SliverFillRemaining(child: ErrorBox(_err!))
                 else if (_plans == null)

@@ -7,6 +7,7 @@ import 'api.dart';
 import 'service.dart';
 import 'i18n.dart';
 import 'currency.dart';
+import 'esim_installer.dart';
 
 class CartLine {
   final Plan plan;
@@ -38,6 +39,45 @@ class AppState extends ChangeNotifier {
   AppLang _lang = AppLang.zh;
   AppCurrency _currency = AppCurrency.usd;
   Map<String, String> _i18nOverrides = {};
+
+  /// Result of the one-and-only eSIM capability probe, run once at startup.
+  ///
+  /// Null means "not resolved yet" (probe still running, or it failed). The UI
+  /// must treat null as unknown rather than unsupported -- a transient channel
+  /// error says nothing about the hardware.
+  ESimCapability? esimCapability;
+
+  /// True while the startup probe is still in flight.
+  bool esimCapabilityPending = true;
+
+  /// Probe the device's eSIM hardware once and cache the answer.
+  ///
+  /// Called from [init] rather than from a screen so the result is available
+  /// everywhere (home banner, activate page, plan detail) without each screen
+  /// re-querying the platform. Safe to call repeatedly: only the first call
+  /// with force=false does work.
+  Future<void> loadEsimCapability({bool force = false}) async {
+    if (!force && !esimCapabilityPending) return;
+    esimCapabilityPending = true;
+    try {
+      esimCapability = await ESimInstaller.capability(refresh: force);
+    } catch (_) {
+      // Leave null -> UI shows nothing definitive.
+      esimCapability = null;
+    } finally {
+      esimCapabilityPending = false;
+      notifyListeners();
+    }
+  }
+
+  /// True only when the answer is known and positive.
+  bool get esimSupported => esimCapability?.supported == true;
+
+  /// Hardware present but eSIM switched off -- the one case the user can fix.
+  bool get esimNeedsEnabling =>
+      esimCapability != null &&
+      esimCapability!.hasEuicc &&
+      !esimCapability!.supported;
 
   /// Live FX rates (units per 1 USD), keyed by currency code. Seeded from the
   /// built-in table, refreshed from the backend on startup.
@@ -100,6 +140,11 @@ class AppState extends ChangeNotifier {
       // Cart persists by plan reference re-fetched lazily; storing minimal here.
     }
     ready = true;
+    notifyListeners();
+
+    // Probe eSIM hardware once, in parallel with token validation. Deliberately
+    // not awaited: a slow or broken method channel must not delay the splash.
+    loadEsimCapability();
     // validate token in background
     if (_token != null) {
       try {

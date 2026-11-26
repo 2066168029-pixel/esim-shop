@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.telephony.euicc.DownloadableSubscription
 import android.telephony.euicc.EuiccManager
@@ -92,31 +93,75 @@ class ESimChannel(private val activity: Activity) : MethodChannel.MethodCallHand
                 }
             )
             "isEsimSupported" -> result.success(
-                try { isSupported() } catch (t: Throwable) { false }
+                try { hasEuiccHardware() } catch (t: Throwable) { false }
             )
             "download" -> download(call, result)
             "deleteProfile" -> deleteProfile(call, result)
             "switchProfile" -> switchProfile(call, result)
+            "openEsimSettings" -> result.success(openEsimSettings())
             else -> result.notImplemented()
         }
     }
 
     // ---------------------------------------------------------------- state
 
-    private fun isSupported(): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return false
-        return euicc?.isEnabled == true
+    /**
+     * Hardware-level check: does this device declare an eUICC at all?
+     *
+     * `FEATURE_TELEPHONY_EUICC` (API 28+, "android.hardware.telephony.euicc")
+     * is the only official capability flag -- see PackageManager docs: "The
+     * device supports embedded subscriptions on eUICCs." It needs no runtime
+     * permission, unlike EuiccManager.isEnabled(), and it stays true even when
+     * the user (or the carrier) has switched eSIM off.
+     *
+     * `FEATURE_TELEPHONY_SUBSCRIPTION` is asserted first because the eUICC
+     * feature is only meaningful on a device that has telephony at all
+     * (Android requires it to be present whenever EUICC is).
+     */
+    private fun hasEuiccHardware(): Boolean {
+        val pm = activity.packageManager
+        if (!pm.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_SUBSCRIPTION)) {
+            return false
+        }
+        return pm.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_EUICC)
     }
 
+    /** True only when the platform can actually install a profile right now. */
+    private fun isSupported(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return false
+        return hasEuiccHardware() && euicc?.isEnabled == true
+    }
+
+    /**
+     * Capability report for the Dart side.
+     *
+     * Three distinct outcomes matter to the UI:
+     *   supported=true                  -> install directly
+     *   supported=false, hasEuicc=true  -> hardware present but disabled; send the
+     *                                      user to the system eSIM screen
+     *   supported=false, hasEuicc=false -> genuinely unsupported; QR-only flow
+     */
     private fun capability(): Map<String, Any?> {
         val apiOk = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
-        val enabled = apiOk && (euicc?.isEnabled == true)
+        val pm = activity.packageManager
+        val hasEuicc = apiOk && hasEuiccHardware()
+
+        // A manufacturer ROM can ship telephony but no eUICC service; guard both.
+        val enabled = hasEuicc && (euicc?.isEnabled == true)
+
+        // API 33+ can report multi-enabled-profile (two eSIMs active at once).
+        val mep = apiOk && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            pm.hasSystemFeature(PackageManager.FEATURE_TELEPHONY_EUICC_MEP)
+
         return mapOf(
             "supported" to enabled,
-            "apiLevel" to Build.VERSION.SDK_INT,
+            "hasEuicc" to hasEuicc,
             "euiccEnabled" to enabled,
+            "multiProfile" to mep,
+            "apiLevel" to Build.VERSION.SDK_INT,
             "reason" to when {
                 !apiOk -> "android_too_old"
+                !hasEuicc -> "no_euicc_hardware"
                 euicc == null -> "no_euicc_service"
                 !enabled -> "euicc_disabled"
                 else -> null
@@ -232,6 +277,28 @@ class ESimChannel(private val activity: Activity) : MethodChannel.MethodCallHand
     }
 
     // ---------------------------------------------------- profile management
+
+    /**
+     * Opens the system eSIM management screen.
+     *
+     * ACTION_MANAGE_EMBEDDED_SUBSCRIPTIONS is the documented entry point for
+     * non-LPA apps when isEnabled() is false or the user needs to manage
+     * profiles. Returns false if no activity handled it. A resolvable error
+     * (e.g. user must confirm enabling) is surfaced by the system UI, so the
+     * return value only means "the screen opened".
+     */
+    private fun openEsimSettings(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) return false
+        return try {
+            val intent = Intent(EuiccManager.ACTION_MANAGE_EMBEDDED_SUBSCRIPTIONS)
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            activity.startActivity(intent)
+            true
+        } catch (t: Throwable) {
+            Log.e(TAG, "could not open eSIM settings", t)
+            false
+        }
+    }
 
     private fun deleteProfile(call: MethodCall, result: MethodChannel.Result) {
         result.error("NOT_IMPLEMENTED", "deleteProfile is not enabled", null)

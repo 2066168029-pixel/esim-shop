@@ -12,24 +12,41 @@ class ESimCapability {
   final String? reason;
   final int? apiLevel;
 
-  const ESimCapability({required this.supported, this.reason, this.apiLevel});
+  /// Hardware-level answer: the device declares an eUICC, even if eSIM is
+  /// currently switched off. [supported] is the stronger "can install now".
+  final bool hasEuicc;
+
+  /// Android 13+ only: two eSIM profiles can be active at the same time.
+  final bool multiProfile;
+
+  const ESimCapability({
+    required this.supported,
+    this.reason,
+    this.apiLevel,
+    this.hasEuicc = false,
+    this.multiProfile = false,
+  });
 
   const ESimCapability.unsupported(String r)
       : supported = false,
         reason = r,
-        apiLevel = null;
+        apiLevel = null,
+        hasEuicc = false,
+        multiProfile = false;
 
   /// Customer-facing explanation, not a stack trace.
   String get message {
     switch (reason) {
       case 'android_too_old':
         return 'This phone runs an Android version without eSIM support (needs Android 9+).';
+      case 'ios_too_old':
+        return 'Use the QR code below, or open Settings > Cellular > Add eSIM.';
+      case 'no_euicc_hardware':
+        return 'This phone has no eSIM hardware. Use the QR code on another device.';
       case 'no_euicc_service':
         return 'This phone has no eSIM hardware. Use the QR code on another device.';
       case 'euicc_disabled':
         return 'eSIM is disabled on this phone. Enable it in system settings first.';
-      case 'ios':
-        return 'Use the QR code below, or open Settings > Cellular > Add eSIM.';
       default:
         return 'eSIM install is not available on this device.';
     }
@@ -50,8 +67,10 @@ class ESimInstaller {
   static Future<ESimCapability> capability({bool refresh = false}) async {
     if (!refresh && _cached != null) return _cached!;
 
-    if (!Platform.isAndroid) {
-      _cached = const ESimCapability.unsupported('ios');
+    // Android and iOS now share one channel name and one result shape: the
+    // system EuiccManager on Android, CTCellularPlanProvisioning on iOS.
+    if (!Platform.isAndroid && !Platform.isIOS) {
+      _cached = const ESimCapability.unsupported('unsupported_platform');
       return _cached!;
     }
     try {
@@ -59,7 +78,9 @@ class ESimInstaller {
       _cached = ESimCapability(
         supported: r?['supported'] == true,
         reason: r?['reason'] as String?,
-        apiLevel: r?['apiLevel'] as int?,
+        apiLevel: int.tryParse('${r?['apiLevel']}'),
+        hasEuicc: r?['hasEuicc'] == true,
+        multiProfile: r?['multiProfile'] == true,
       );
     } on PlatformException catch (e) {
       _cached = ESimCapability.unsupported(e.code);
@@ -68,6 +89,20 @@ class ESimInstaller {
       _cached = const ESimCapability.unsupported('no_channel');
     }
     return _cached!;
+  }
+
+  /// Opens the system eSIM management screen (Android only).
+  ///
+  /// Returns false on iOS, where no deep link exists; the caller should show
+  /// written instructions instead. Use this when [ESimCapability.reason] is
+  /// `euicc_disabled` so the user can switch eSIM on without hunting for it.
+  static Future<bool> openEsimSettings() async {
+    if (!Platform.isAndroid) return false;
+    try {
+      return await _ch.invokeMethod<bool>('openEsimSettings') ?? false;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// True when this device can install an eSIM by itself.
